@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>이달의 맛집 명예의 전당</title>
+<style>
+  * { box-sizing: border-box; margin:0; padding:0; }
+  body {
+    font-family: 'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+    background: linear-gradient(160deg,#1a1a2e,#16213e 60%,#0f3460);
+    min-height:100vh;
+    color:#fff;
+    padding:24px 16px 60px;
+  }
+  h1 {
+    text-align:center;
+    font-size:22px;
+    margin-bottom:24px;
+    letter-spacing:1px;
+  }
+  .grid {
+    display:grid;
+    grid-template-columns: repeat(3,1fr);
+    gap:12px;
+    max-width:480px;
+    margin:0 auto;
+  }
+  .month-card {
+    background:rgba(255,255,255,0.08);
+    border:1px solid rgba(255,255,255,0.15);
+    border-radius:14px;
+    padding:18px 8px;
+    text-align:center;
+    cursor:pointer;
+    transition:0.2s;
+    position:relative;
+  }
+  .month-card:hover { background:rgba(255,255,255,0.18); transform:translateY(-2px); }
+  .month-card .num { font-size:20px; font-weight:700; }
+  .month-card .label { font-size:11px; opacity:0.6; margin-top:2px; }
+  .month-card .dot {
+    width:7px; height:7px; border-radius:50%;
+    background:#ffd166; margin:6px auto 0;
+  }
+  .hidden { display:none; }
+
+  /* modal */
+  .overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,0.65);
+    display:flex; align-items:flex-start; justify-content:center;
+    padding-top:15vh;
+    z-index:50;
+    overflow-y:auto;
+  }
+  .modal {
+    background:#1f2a44; border-radius:16px; padding:28px 24px;
+    width:90%; max-width:320px; text-align:center;
+    border:1px solid rgba(255,255,255,0.15);
+  }
+  .modal input {
+    width:100%; padding:12px; border-radius:10px; border:none;
+    text-align:center; font-size:20px; letter-spacing:6px;
+    margin:16px 0; outline:none;
+  }
+  .modal button {
+    background:#ffd166; color:#1a1a2e; border:none;
+    padding:14px 20px; border-radius:10px; font-weight:700;
+    cursor:pointer; font-size:15px; width:100%;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .modal .sub { font-size:12px; opacity:0.6; margin-top:10px; cursor:pointer; }
+  .err { color:#ff6b6b; font-size:12px; height:16px; }
+
+  /* detail view */
+  .back {
+    display:inline-block; margin-bottom:16px; cursor:pointer;
+    opacity:0.7; font-size:14px;
+  }
+  .detail-title {
+    text-align:center; font-size:24px; font-weight:800; margin-bottom:6px;
+  }
+  .detail-sub { text-align:center; font-size:12px; opacity:0.5; margin-bottom:28px; }
+
+  .podium {
+    display:flex; align-items:flex-end; justify-content:center;
+    gap:12px; max-width:480px; margin:0 auto 30px;
+  }
+  .podium .place {
+    background:rgba(255,255,255,0.07);
+    border:1px solid rgba(255,255,255,0.15);
+    border-radius:16px;
+    padding:14px 10px;
+    text-align:center;
+    flex:1;
+  }
+  .p1 { order:2; padding:26px 14px; transform:translateY(-14px);
+    background:linear-gradient(160deg,rgba(255,209,102,0.25),rgba(255,255,255,0.06));
+    border:1px solid rgba(255,209,102,0.5);
+  }
+  .p2 { order:1; }
+  .p3 { order:3; }
+  .medal { font-size:26px; }
+  .p1 .medal { font-size:36px; }
+  .food-name { font-weight:700; margin-top:6px; font-size:14px; word-break:keep-all; }
+  .p1 .food-name { font-size:19px; }
+  .food-emoji { font-size:22px; margin-top:4px; }
+  .p1 .food-emoji { font-size:32px; }
+  .restaurant-info { margin-top:4px; }
+  .restaurant-name {
+    font-size:11px; opacity:0.75; text-decoration:none; color:#ffd166;
+    display:inline-block;
+  }
+  .p1 .restaurant-name { font-size:13px; }
+  .restaurant-location { font-size:10px; opacity:0.5; margin-top:1px; }
+  .stars { margin-top:5px; font-size:13px; letter-spacing:1px; }
+  .p1 .stars { font-size:16px; }
+  .memo { font-size:11px; opacity:0.65; margin-top:6px; word-break:keep-all; }
+  .rank-tag { font-size:11px; opacity:0.5; margin-top:2px; }
+  .empty-slot { opacity:0.35; font-size:13px; }
+  .star-picker { display:flex; gap:4px; margin-top:4px; }
+  .star-picker span { font-size:22px; cursor:pointer; opacity:0.35; }
+  .star-picker span.active { opacity:1; }
+  .food-photo {
+    width:100%; aspect-ratio:1/1; object-fit:cover;
+    border-radius:10px; margin-top:8px;
+    border:1px solid rgba(255,255,255,0.15);
+  }
+  .photo-picker {
+    display:flex; align-items:center; gap:10px; margin-top:8px;
+  }
+  .photo-picker label.btn {
+    background:rgba(255,255,255,0.15); color:#fff; padding:8px 12px;
+    border-radius:8px; font-size:12px; cursor:pointer; white-space:nowrap;
+  }
+  .photo-picker input[type=file] { display:none; }
+  .photo-preview {
+    width:44px; height:44px; border-radius:8px; object-fit:cover;
+    border:1px solid rgba(255,255,255,0.2); display:none;
+  }
+  .photo-remove {
+    font-size:11px; opacity:0.6; cursor:pointer; text-decoration:underline;
+    display:none;
+  }
+
+  .edit-section {
+    max-width:420px; margin:0 auto; background:rgba(255,255,255,0.06);
+    border-radius:14px; padding:18px; border:1px solid rgba(255,255,255,0.1);
+  }
+  .edit-row { margin-bottom:14px; }
+  .edit-row label { font-size:12px; opacity:0.7; display:block; margin-bottom:6px; }
+  .edit-row input {
+    width:100%; padding:10px; border-radius:8px; border:none;
+    background:rgba(255,255,255,0.9); color:#111; font-size:14px;
+  }
+  .save-btn {
+    width:100%; padding:12px; background:#ffd166; color:#1a1a2e;
+    border:none; border-radius:10px; font-weight:800; font-size:15px;
+    cursor:pointer; margin-top:6px;
+  }
+  .save-status { text-align:center; font-size:12px; margin-top:10px; height:14px; opacity:0.7; }
+</style>
+</head>
+<body>
+
+<div id="listView">
+  <h1>🍽 이달의 맛집 명예의 전당</h1>
+  <div class="grid" id="monthGrid"></div>
+</div>
+
+<div id="detailView" class="hidden">
+  <span class="back" onclick="goBack()">← 목록으로</span>
+  <div class="detail-title" id="detailMonthTitle"></div>
+  <div class="detail-sub">우리 둘만의 이달의 맛집 랭킹</div>
+
+  <div class="podium" id="podium"></div>
+
+  <div class="edit-section">
+    <div id="editRows"></div>
+    <button class="save-btn" onclick="saveEntries()">저장하기</button>
+    <div class="save-status" id="saveStatus"></div>
+  </div>
+</div>
+
+
+<script>
+const PASSWORD = "0404";
+const months = ["1월","2월","3월","4월","5월","6월","7월","8월","9월","10월","11월","12월"];
+let currentMonth = null;
+let photoData = {1:'', 2:'', 3:''};
+let ratingData = {1:0, 2:0, 3:0};
+
+// 음식 이름 키워드 -> 이모지 매핑
+const foodEmojiMap = [
+  [['라면','우동','국수','냉면','짜장','짬뽕','파스타','스파게티','칼국수'], '🍜'],
+  [['초밥','스시','회'], '🍣'],
+  [['피자'], '🍕'],
+  [['치킨','닭'], '🍗'],
+  [['삼겹살','고기','스테이크','불고기','갈비','바베큐','고깃집'], '🥩'],
+  [['버거','햄버거'], '🍔'],
+  [['커피','카페','아메리카노','라떼'], '☕'],
+  [['빵','베이커리','크로와상','케이크'], '🍰'],
+  [['떡볶이'], '🌶️'],
+  [['마라탕','마라샹궈'], '🥘'],
+  [['초콜릿','디저트'], '🍫'],
+  [['아이스크림','빙수'], '🍨'],
+  [['타코','부리또','멕시칸'], '🌮'],
+  [['김밥','도시락'], '🍙'],
+  [['만두','딤섬'], '🥟'],
+  [['샐러드'], '🥗'],
+  [['샌드위치','토스트'], '🥪'],
+  [['맥주','호프','술집'], '🍺'],
+  [['와인'], '🍷'],
+  [['곱창','막창'], '🔥'],
+  [['탕','찌개','국밥','국'], '🍲'],
+  [['초밥','돈까스','돈카츠'], '🍱'],
+  [['과일'], '🍓'],
+  [['닭갈비'], '🐔'],
+  [['해물','해산물','조개','굴','새우','랍스터'], '🦐'],
+  [['도넛'], '🍩'],
+  [['쿠키'], '🍪'],
+  [['핫도그'], '🌭'],
+  [['오므라이스','볶음밥','덮밥'], '🍚'],
+];
+
+function getFoodEmoji(foodName) {
+  const name = (foodName || '').toLowerCase();
+  for (const [keywords, emoji] of foodEmojiMap) {
+    if (keywords.some(k => name.includes(k))) return emoji;
+  }
+  return '🍽️';
+}
+
+// 이미지 파일을 압축해서 base64로 변환 (저장 용량 절약)
+function handlePhoto(rank, input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxSize = 600;
+      let { width, height } = img;
+      if (width > height && width > maxSize) {
+        height = height * (maxSize / width);
+        width = maxSize;
+      } else if (height > maxSize) {
+        width = width * (maxSize / height);
+        height = maxSize;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+      photoData[rank] = dataUrl;
+      const preview = document.getElementById(`photoPreview${rank}`);
+      preview.src = dataUrl;
+      preview.style.display = 'block';
+      document.getElementById(`photoRemove${rank}`).style.display = 'inline';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function removePhoto(rank) {
+  photoData[rank] = '';
+  document.getElementById(`photoPreview${rank}`).style.display = 'none';
+  document.getElementById(`photoRemove${rank}`).style.display = 'none';
+  document.getElementById(`photoInput${rank}`).value = '';
+}
+
+const grid = document.getElementById('monthGrid');
+months.forEach((m, i) => {
+  const div = document.createElement('div');
+  div.className = 'month-card';
+  div.innerHTML = `<div class="num">${i+1}</div><div class="label">${m}</div><div class="dot"></div>`;
+  div.onclick = () => openMonth(i+1);
+  grid.appendChild(div);
+});
+
+function openMonth(monthNum) {
+  showDetail(monthNum);
+}
+
+async function loadEntries(monthNum) {
+  try {
+    const result = await window.storage.get(`month:${monthNum}`, true);
+    return result ? JSON.parse(result.value) : {
+      1:{food:'',restaurant:'',location:'',rating:0,memo:''},
+      2:{food:'',restaurant:'',location:'',rating:0,memo:''},
+      3:{food:'',restaurant:'',location:'',rating:0,memo:''}
+    };
+  } catch (e) {
+    return {
+      1:{food:'',restaurant:'',location:'',rating:0,memo:''},
+      2:{food:'',restaurant:'',location:'',rating:0,memo:''},
+      3:{food:'',restaurant:'',location:'',rating:0,memo:''}
+    };
+  }
+}
+
+async function showDetail(monthNum) {
+  currentMonth = monthNum;
+  document.getElementById('listView').classList.add('hidden');
+  document.getElementById('detailView').classList.remove('hidden');
+  document.getElementById('detailMonthTitle').textContent = `${monthNum}월`;
+
+  const data = await loadEntries(monthNum);
+  renderPodium(data);
+  renderEditRows(data);
+  document.getElementById('saveStatus').textContent = '';
+}
+
+function renderPodium(data) {
+  const podium = document.getElementById('podium');
+  const medals = {1:'🥇',2:'🥈',3:'🥉'};
+  podium.innerHTML = '';
+  [2,1,3].forEach(rank => {
+    const entry = data[rank] || {food:'',restaurant:'',location:'',rating:0,memo:''};
+    const div = document.createElement('div');
+    div.className = `place p${rank}`;
+    const kakaoUrl = entry.restaurant
+      ? `https://map.kakao.com/?q=${encodeURIComponent(entry.restaurant + ' ' + (entry.location||''))}`
+      : '';
+    const starsStr = '★'.repeat(entry.rating||0) + '☆'.repeat(5-(entry.rating||0));
+    const content = entry.food
+      ? `<div class="medal">${medals[rank]}</div>
+         ${entry.restaurant ? `
+           <div class="restaurant-info">
+             <a class="restaurant-name" href="${kakaoUrl}" target="_blank" rel="noopener">📍 ${escapeHtml(entry.restaurant)}</a>
+             ${entry.location ? `<div class="restaurant-location">${escapeHtml(entry.location)}</div>` : ''}
+           </div>` : ''}
+         <div class="food-emoji">${getFoodEmoji(entry.food)}</div>
+         ${entry.photo ? `<img class="food-photo" src="${entry.photo}" />` : ''}
+         <div class="food-name">${escapeHtml(entry.food)}</div>
+         ${entry.rating ? `<div class="stars">${starsStr}</div>` : ''}
+         ${entry.memo ? `<div class="memo">${escapeHtml(entry.memo)}</div>` : ''}
+         <div class="rank-tag">${rank}위</div>`
+      : `<div class="medal">${medals[rank]}</div><div class="empty-slot">아직 없어요</div><div class="rank-tag">${rank}위</div>`;
+    div.innerHTML = content;
+    podium.appendChild(div);
+  });
+}
+
+function renderEditRows(data) {
+  const container = document.getElementById('editRows');
+  container.innerHTML = '';
+  [1,2,3].forEach(rank => {
+    const entry = data[rank] || {food:'',restaurant:'',location:'',rating:0,memo:''};
+    const row = document.createElement('div');
+    row.className = 'edit-row';
+    row.innerHTML = `
+      <label>${rank}위 음식 이름</label>
+      <input type="text" id="food${rank}" value="${escapeAttr(entry.food)}" placeholder="예: 마라탕" />
+      <label style="margin-top:8px;">${rank}위 식당 이름 (선택)</label>
+      <input type="text" id="restaurant${rank}" value="${escapeAttr(entry.restaurant)}" placeholder="예: 마라공방" />
+      <label style="margin-top:8px;">${rank}위 위치 (선택, 동네/역 등)</label>
+      <input type="text" id="location${rank}" value="${escapeAttr(entry.location)}" placeholder="예: 서면역 근처" />
+      <label style="margin-top:8px;">${rank}위 별점</label>
+      <div class="star-picker" id="starPicker${rank}"></div>
+      <label style="margin-top:8px;">${rank}위 한줄 평 (선택)</label>
+      <input type="text" id="memo${rank}" value="${escapeAttr(entry.memo)}" placeholder="예: 진짜 인생 맛집이었음" />
+      <label style="margin-top:8px;">${rank}위 사진 (선택)</label>
+      <div class="photo-picker">
+        <label class="btn" for="photoInput${rank}">📷 사진 선택</label>
+        <input type="file" accept="image/*" id="photoInput${rank}" onchange="handlePhoto(${rank}, this)" />
+        <img class="photo-preview" id="photoPreview${rank}" src="${entry.photo || ''}" style="display:${entry.photo ? 'block' : 'none'}" />
+        <span class="photo-remove" id="photoRemove${rank}" style="display:${entry.photo ? 'inline' : 'none'}" onclick="removePhoto(${rank})">삭제</span>
+      </div>
+    `;
+    container.appendChild(row);
+    photoData[rank] = entry.photo || '';
+    ratingData[rank] = entry.rating || 0;
+    renderStarPicker(rank);
+  });
+}
+
+function renderStarPicker(rank) {
+  const picker = document.getElementById(`starPicker${rank}`);
+  picker.innerHTML = '';
+  for (let i = 1; i <= 5; i++) {
+    const star = document.createElement('span');
+    star.textContent = i <= ratingData[rank] ? '★' : '☆';
+    star.className = i <= ratingData[rank] ? 'active' : '';
+    star.onclick = () => {
+      ratingData[rank] = (ratingData[rank] === i) ? 0 : i; // 같은 별 다시 누르면 초기화
+      renderStarPicker(rank);
+    };
+    picker.appendChild(star);
+  }
+}
+
+async function saveEntries() {
+  const data = {};
+  [1,2,3].forEach(rank => {
+    data[rank] = {
+      food: document.getElementById(`food${rank}`).value.trim(),
+      restaurant: document.getElementById(`restaurant${rank}`).value.trim(),
+      location: document.getElementById(`location${rank}`).value.trim(),
+      rating: ratingData[rank] || 0,
+      memo: document.getElementById(`memo${rank}`).value.trim(),
+      photo: photoData[rank] || ''
+    };
+  });
+  const statusEl = document.getElementById('saveStatus');
+  try {
+    const result = await window.storage.set(`month:${currentMonth}`, JSON.stringify(data), true);
+    if (result) {
+      statusEl.textContent = '저장 완료! 💾';
+      renderPodium(data);
+    } else {
+      statusEl.textContent = '저장 실패, 다시 시도해주세요';
+    }
+  } catch (e) {
+    statusEl.textContent = '저장 실패, 다시 시도해주세요';
+  }
+  setTimeout(() => { statusEl.textContent = ''; }, 2000);
+}
+
+function goBack() {
+  document.getElementById('detailView').classList.add('hidden');
+  document.getElementById('listView').classList.remove('hidden');
+  currentMonth = null;
+  selectedMonth = null;
+}
+
+function escapeHtml(str) {
+  return (str || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function escapeAttr(str) {
+  return escapeHtml(str);
+}
+</script>
+
+</body>
+</html>
